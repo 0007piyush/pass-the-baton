@@ -28,15 +28,29 @@ def news_router(engine):
 
     @router.get("/articles")
     def list_articles(hours: int = Query(24, ge=1, le=8760), limit: int = Query(50, ge=1, le=200),
-                      offset: int = Query(0, ge=0)):
+                      offset: int = Query(0, ge=0), ranked: bool = False, unique_stories: bool = False):
         cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
         with Session() as session:
-            rows = session.execute(select(Article, Source.name).join(Source, Article.source_id == Source.id)
-                .where(Article.published_at >= cutoff, Article.published_at <= datetime.now(timezone.utc))
-                .order_by(Article.published_at.desc(), Article.id.desc()).offset(offset).limit(limit)).all()
+            query = select(Article, Source.name).join(Source, Article.source_id == Source.id).where(
+                Article.published_at >= cutoff, Article.published_at <= datetime.now(timezone.utc))
+            if ranked:
+                query = query.order_by(Article.relevance_score.desc())
+            query = query.order_by(Article.published_at.desc(), Article.id.desc())
+            if unique_stories:
+                seen = set()
+                rows = []
+                for article, name in session.execute(query):
+                    group = article.story_group_id or article.id
+                    if group not in seen:
+                        seen.add(group)
+                        rows.append((article, name))
+                rows = rows[offset:offset + limit]
+            else:
+                rows = session.execute(query.offset(offset).limit(limit)).all()
             return [{"id": a.id, "title": a.title, "url": a.url, "source": name,
                      "published_at": a.published_at.replace(tzinfo=timezone.utc).isoformat(),
-                     "summary": a.summary, "relevance_score": a.relevance_score,
+                     "summary": a.summary, "summary_method": a.summary_method,
+                     "story_group_id": a.story_group_id, "ranking_reason": a.ranking_reason, "relevance_score": a.relevance_score,
                      "topics": (a.relevance_reason or "").split(", ") if a.relevance_reason else []}
                     for a, name in rows]
 

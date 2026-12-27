@@ -10,6 +10,7 @@ import httpx
 from sqlalchemy import select
 from app.models import Article, ArticleTopic, JobRun, Source, SourceRun, Topic
 from app.services.sources import DEFAULT_SOURCES, TOPIC_KEYWORDS
+from app.services.intelligence import enrich
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -137,6 +138,7 @@ def collect(session, client: httpx.Client, now: datetime | None = None, trigger:
                               relevance_reason=", ".join(matched))
             session.add(article)
             session.flush()
+            enrich(session, article, matched, source.priority, now)
             for name in matched:
                 session.add(ArticleTopic(article_id=article.id, topic_id=topics[name][0]))
             count += 1

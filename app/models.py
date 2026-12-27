@@ -28,6 +28,8 @@ class Article(Base):
     normalized_url: Mapped[str] = mapped_column(Text, unique=True)
     description: Mapped[str | None] = mapped_column(Text)
     summary: Mapped[str | None] = mapped_column(Text)
+    summary_method: Mapped[str | None] = mapped_column(String(30))
+    ranking_reason: Mapped[str | None] = mapped_column(Text)
     relevance_reason: Mapped[str | None] = mapped_column(Text)
     relevance_score: Mapped[int] = mapped_column(Integer, default=0, index=True)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

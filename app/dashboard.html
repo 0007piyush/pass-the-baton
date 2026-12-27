@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>AI News Relay</title>
+<style>
+body{font:16px system-ui;background:#f4f6fa;color:#17223b;margin:0}main{max-width:850px;margin:auto;padding:28px}
+header,article{background:white;border:1px solid #dce2ed;border-radius:14px;padding:20px;margin:14px 0}
+h1,h2{margin:0 0 10px}small{color:#536078}a{color:#2256aa}button{padding:9px 15px;border:0;border-radius:8px;background:#2456a6;color:white;cursor:pointer}
+</style><main><header><h1>AI News Relay</h1><p id="status">Loading scheduler status…</p>
+<button id="run">Run collection and delivery</button> <a href="/docs">API</a></header>
+<h2>Top stories · last 24 hours</h2><section id="stories"></section></main>
+<script>
+const statusNode=document.getElementById('status'), stories=document.getElementById('stories'), button=document.getElementById('run');
+async function refresh(){
+ try{
+ const status=await (await fetch('/api/v1/scheduler/status')).json();
+ statusNode.textContent='Scheduler '+(status.active?'active':'inactive')+' · Next run '+(status.next_run_at?new Date(status.next_run_at).toLocaleString():'unknown');
+ const response=await fetch('/api/v1/articles?ranked=true&unique_stories=true&limit=5');
+ const rows=await response.json(); stories.replaceChildren();
+ if(!rows.length) stories.textContent='No qualifying articles in the last 24 hours.';
+ for(const row of rows){
+ const card=document.createElement('article'), title=document.createElement('h2'), meta=document.createElement('small'), summary=document.createElement('p'), link=document.createElement('a');
+ title.textContent=row.title; meta.textContent=row.source+' · '+row.relevance_score+'/100 · '+new Date(row.published_at).toLocaleString();
+ summary.textContent=(row.summary_method==='openai'?'AI summary: ':'Excerpt: ')+(row.summary||'Unavailable');
+ link.href=row.url; link.textContent='Read original article'; link.target='_blank'; link.rel='noopener';
+ card.append(title,meta,summary,link); stories.append(card);
+ }
+ }catch(e){statusNode.textContent='Unable to load relay status.'}
+}
+button.onclick=async()=>{button.disabled=true;statusNode.textContent='Running collection…';try{const r=await fetch('/api/v1/scheduler/run',{method:'POST'});const result=await r.json();await refresh();statusNode.textContent+=' · Cycle: '+result.status}catch(e){statusNode.textContent='Cycle failed'}finally{button.disabled=false}};
+refresh();setInterval(refresh,60000);
+</script></html>
