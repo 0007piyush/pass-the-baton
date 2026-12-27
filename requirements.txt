@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+apscheduler>=3.11,<4
+feedparser
+httpx
+sqlalchemy>=2,<3
+alembic
+pydantic-settings
